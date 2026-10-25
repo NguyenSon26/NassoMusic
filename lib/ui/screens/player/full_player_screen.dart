@@ -8,8 +8,15 @@ import 'package:nasso_music/providers/audio_player_provider.dart';
 import 'package:nasso_music/providers/library_provider.dart';
 import 'package:nasso_music/ui/screens/player/queue_bottom_sheet.dart';
 
-class FullPlayerScreen extends StatelessWidget {
+class FullPlayerScreen extends StatefulWidget {
   const FullPlayerScreen({super.key});
+
+  @override
+  State<FullPlayerScreen> createState() => _FullPlayerScreenState();
+}
+
+class _FullPlayerScreenState extends State<FullPlayerScreen> {
+  double? _dragValue;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +36,10 @@ class FullPlayerScreen extends StatelessWidget {
     final position = player.position;
     final duration = player.duration;
     final double maxDurationMs = duration.inMilliseconds > 0 ? duration.inMilliseconds.toDouble() : 1.0;
-    final double currentPositionMs = position.inMilliseconds.toDouble().clamp(0.0, maxDurationMs);
+    final double currentPositionMs = (_dragValue ?? position.inMilliseconds.toDouble()).clamp(0.0, maxDurationMs);
+    final Duration displayPosition = _dragValue != null
+        ? Duration(milliseconds: _dragValue!.toInt())
+        : position;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -201,7 +211,7 @@ class FullPlayerScreen extends StatelessWidget {
 
                   const SizedBox(height: 18),
 
-                  // Interactive Progress Slider
+                  // Interactive Progress Slider (Debounced on scrub to prevent audio crackling)
                   SliderTheme(
                     data: SliderTheme.of(context).copyWith(
                       trackHeight: 4,
@@ -216,7 +226,15 @@ class FullPlayerScreen extends StatelessWidget {
                       min: 0.0,
                       max: maxDurationMs,
                       onChanged: (val) {
+                        setState(() {
+                          _dragValue = val;
+                        });
+                      },
+                      onChangeEnd: (val) {
                         player.seek(Duration(milliseconds: val.toInt()));
+                        setState(() {
+                          _dragValue = null;
+                        });
                       },
                     ),
                   ),
@@ -228,7 +246,7 @@ class FullPlayerScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          DurationFormatter.format(position),
+                          DurationFormatter.format(displayPosition),
                           style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                         ),
                         Text(
@@ -286,7 +304,7 @@ class FullPlayerScreen extends StatelessWidget {
                             onTap: player.togglePlayPause,
                             customBorder: const CircleBorder(),
                             child: Center(
-                              child: player.isLoadingSong || player.isBuffering
+                              child: (player.isLoadingSong || player.isBuffering) && !player.isPlaying
                                   ? const SizedBox(
                                       width: 28,
                                       height: 28,

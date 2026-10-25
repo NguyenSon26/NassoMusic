@@ -133,7 +133,7 @@ class MiniPlayerWidget extends StatelessWidget {
                       onPressed: () => libraryProvider.toggleLike(song),
                     ),
                     // Play/Pause button
-                    if (player.isLoadingSong || player.isBuffering)
+                    if ((player.isLoadingSong || player.isBuffering) && !player.isPlaying)
                       const SizedBox(
                         width: 40,
                         height: 40,

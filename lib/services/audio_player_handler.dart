@@ -58,18 +58,47 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
     });
   }
 
-  Future<void> setSongSource(String url, MediaItem item) async {
+  Future<void> setSongSource(
+    String url,
+    MediaItem item, {
+    List<String>? alternativeUrls,
+  }) async {
     mediaItem.add(item);
+    final urlsToTry = [url, if (alternativeUrls != null) ...alternativeUrls];
+
+    // Cleanly stop any existing playback before loading new source.
+    // This flushes ExoPlayer's AudioTrack and resets audio clocks,
+    // completely preventing audio buffer overlaps and distortion crackling.
     try {
-      await _player.setAudioSource(
-        AudioSource.uri(
-          Uri.parse(url),
-          tag: item,
-        ),
-      );
-    } catch (e) {
-      print('Error setting audio source in handler: $e');
-      rethrow;
+      if (_player.playing) {
+        await _player.pause();
+      }
+      await _player.stop();
+    } catch (_) {}
+
+    Object? lastError;
+    for (final streamUrl in urlsToTry) {
+      try {
+        // Use clean AudioSource.uri directly with LocalAudioProxy.
+        // ExoPlayer manages its own high-performance circular memory buffer.
+        // (Do NOT use LockCachingAudioSource as it breaks HTTP Range seeking
+        // and causes severe audio packet distortion/stalls).
+        await _player.setAudioSource(
+          AudioSource.uri(
+            Uri.parse(streamUrl),
+            tag: item,
+          ),
+          preload: true,
+        );
+        return; // Successfully set audio source!
+      } catch (e) {
+        print('Error setting audio source ($streamUrl): $e');
+        lastError = e;
+      }
+    }
+
+    if (lastError != null) {
+      throw lastError;
     }
   }
 

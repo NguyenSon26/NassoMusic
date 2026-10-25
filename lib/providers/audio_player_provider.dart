@@ -5,6 +5,7 @@ import '../models/song_model.dart';
 import '../services/audio_player_handler.dart';
 import '../services/youtube_music_service.dart';
 import '../services/storage_service.dart';
+import '../services/local_audio_proxy.dart';
 
 enum PlayerRepeatMode { off, all, one }
 
@@ -41,7 +42,7 @@ class AudioPlayerProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   Duration get position => _position;
-  Duration get duration => _duration;
+  Duration get duration => _duration > Duration.zero ? _duration : (_currentSong?.duration ?? Duration.zero);
   Duration get bufferedPosition => _bufferedPosition;
 
   bool get isPlaying => _isPlaying;
@@ -101,20 +102,15 @@ class AudioPlayerProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // 1. Resolve direct audio stream URL (Ad-free)
-      String? streamUrl = song.audioUrl;
-      if (streamUrl == null || streamUrl.isEmpty) {
-        streamUrl = await _ytService.getAudioStreamUrl(song.id);
-      }
-
-      if (streamUrl == null || streamUrl.isEmpty) {
-        throw Exception('Không thể lấy luồng âm thanh bài hát');
-      }
-
+      // 1. Resolve stream via LocalAudioProxy (handles YouTube bot detection, headers & 403 retries)
+      final streamUrl = LocalAudioProxy().getStreamUrl(song.id);
       _currentSong = song.copyWith(audioUrl: streamUrl);
 
-      // 2. Play with AudioPlayerHandler
-      await _handler.setSongSource(streamUrl, _currentSong!.toMediaItem());
+      // 2. Play with AudioPlayerHandler via local loopback
+      await _handler.setSongSource(
+        streamUrl,
+        _currentSong!.toMediaItem(),
+      );
       await _handler.play();
 
       // 3. Save to history

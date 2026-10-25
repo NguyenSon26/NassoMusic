@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:audio_service/audio_service.dart';
+import 'package:audio_session/audio_session.dart';
 import 'core/theme/app_theme.dart';
 import 'core/constants/app_constants.dart';
 import 'services/audio_player_handler.dart';
 import 'services/storage_service.dart';
+import 'services/local_audio_proxy.dart';
 import 'providers/audio_player_provider.dart';
 import 'providers/library_provider.dart';
 import 'providers/search_provider.dart';
@@ -26,8 +28,19 @@ Future<void> main() async {
     ),
   );
 
+  // Configure high-fidelity Music AudioSession (Stereo, high sample rate, eliminates crackles)
+  try {
+    final session = await AudioSession.instance;
+    await session.configure(const AudioSessionConfiguration.music());
+  } catch (e) {
+    print('AudioSession configure error: $e');
+  }
+
   // Initialize Storage Service (SharedPreferences)
   await StorageService().init();
+
+  // Initialize Local HTTP Audio Proxy (Bypasses YouTube 403 & bot restrictions)
+  await LocalAudioProxy().start();
 
   // Initialize Background Audio Service
   _audioHandler = await AudioService.init(
