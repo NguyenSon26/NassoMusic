@@ -1,0 +1,126 @@
+import 'package:audio_service/audio_service.dart';
+import 'package:just_audio/just_audio.dart';
+
+class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
+  final AudioPlayer _player = AudioPlayer();
+
+  AudioPlayer get player => _player;
+
+  // Optional callbacks for queue control
+  Future<void> Function()? onNextRequested;
+  Future<void> Function()? onPreviousRequested;
+
+  AudioPlayerHandler() {
+    _initStreams();
+  }
+
+  void _initStreams() {
+    // Pipe JustAudio playback state events into AudioService playbackState
+    _player.playbackEventStream.listen((PlaybackEvent event) {
+      final playing = _player.playing;
+      playbackState.add(
+        playbackState.value.copyWith(
+          controls: [
+            MediaControl.skipToPrevious,
+            if (playing) MediaControl.pause else MediaControl.play,
+            MediaControl.skipToNext,
+            MediaControl.stop,
+          ],
+          systemActions: const {
+            MediaAction.seek,
+            MediaAction.seekForward,
+            MediaAction.seekBackward,
+          },
+          androidCompactActionIndices: const [0, 1, 2],
+          processingState: const {
+            ProcessingState.idle: AudioProcessingState.idle,
+            ProcessingState.loading: AudioProcessingState.loading,
+            ProcessingState.buffering: AudioProcessingState.buffering,
+            ProcessingState.ready: AudioProcessingState.ready,
+            ProcessingState.completed: AudioProcessingState.completed,
+          }[_player.processingState]!,
+          playing: playing,
+          updatePosition: _player.position,
+          bufferedPosition: _player.bufferedPosition,
+          speed: _player.speed,
+          queueIndex: event.currentIndex,
+        ),
+      );
+    });
+
+    // Listen to player state for completion to advance track
+    _player.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed) {
+        if (onNextRequested != null) {
+          onNextRequested!();
+        }
+      }
+    });
+  }
+
+  Future<void> setSongSource(String url, MediaItem item) async {
+    mediaItem.add(item);
+    try {
+      await _player.setAudioSource(
+        AudioSource.uri(
+          Uri.parse(url),
+          tag: item,
+        ),
+      );
+    } catch (e) {
+      print('Error setting audio source in handler: $e');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> play() => _player.play();
+
+  @override
+  Future<void> pause() => _player.pause();
+
+  @override
+  Future<void> seek(Duration position) => _player.seek(position);
+
+  @override
+  Future<void> stop() async {
+    await _player.stop();
+    return super.stop();
+  }
+
+  @override
+  Future<void> skipToNext() async {
+    if (onNextRequested != null) {
+      await onNextRequested!();
+    }
+  }
+
+  @override
+  Future<void> skipToPrevious() async {
+    if (onPreviousRequested != null) {
+      await onPreviousRequested!();
+    }
+  }
+
+  @override
+  Future<void> setRepeatMode(AudioServiceRepeatMode repeatMode) async {
+    switch (repeatMode) {
+      case AudioServiceRepeatMode.none:
+        await _player.setLoopMode(LoopMode.off);
+        break;
+      case AudioServiceRepeatMode.one:
+        await _player.setLoopMode(LoopMode.one);
+        break;
+      case AudioServiceRepeatMode.all:
+      case AudioServiceRepeatMode.group:
+        await _player.setLoopMode(LoopMode.all);
+        break;
+    }
+  }
+
+  @override
+  Future<void> setShuffleMode(AudioServiceShuffleMode shuffleMode) async {
+    final enable = shuffleMode != AudioServiceShuffleMode.none;
+    await _player.setShuffleModeEnabled(enable);
+  }
+}
