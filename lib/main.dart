@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +12,8 @@ import 'services/local_audio_proxy.dart';
 import 'providers/audio_player_provider.dart';
 import 'providers/library_provider.dart';
 import 'providers/search_provider.dart';
+import 'providers/download_provider.dart';
+import 'providers/settings_provider.dart';
 import 'ui/screens/main_shell_screen.dart';
 
 late AudioPlayerHandler _audioHandler;
@@ -18,7 +21,20 @@ late AudioPlayerHandler _audioHandler;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Set immersive status bar style
+  // Global error guards to prevent uncaught async/frame exceptions from crashing the app
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint('FlutterError: ${details.exceptionAsString()}');
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Uncaught platform error: $error');
+    return true;
+  };
+
+  // Set immersive status bar style & lock portrait
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+  ]);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -37,23 +53,36 @@ Future<void> main() async {
   }
 
   // Initialize Storage Service (SharedPreferences)
-  await StorageService().init();
+  try {
+    await StorageService().init();
+  } catch (e) {
+    print('StorageService init error: $e');
+  }
 
   // Initialize Local HTTP Audio Proxy (Bypasses YouTube 403 & bot restrictions)
-  await LocalAudioProxy().start();
+  try {
+    await LocalAudioProxy().start();
+  } catch (e) {
+    print('LocalAudioProxy start error: $e');
+  }
 
   // Initialize Background Audio Service
-  _audioHandler = await AudioService.init(
-    builder: () => AudioPlayerHandler(),
-    config: const AudioServiceConfig(
-      androidNotificationChannelId: 'com.nasso.music.audio',
-      androidNotificationChannelName: 'NassoMusic Playback',
-      androidNotificationChannelDescription: 'Điều khiển trình phát nhạc NassoMusic',
-      androidNotificationOngoing: true,
-      androidStopForegroundOnPause: true,
-      androidNotificationIcon: 'mipmap/ic_launcher',
-    ),
-  );
+  try {
+    _audioHandler = await AudioService.init(
+      builder: () => AudioPlayerHandler(),
+      config: const AudioServiceConfig(
+        androidNotificationChannelId: 'com.nasso.music.audio',
+        androidNotificationChannelName: 'NassoMusic Playback',
+        androidNotificationChannelDescription: 'Điều khiển trình phát nhạc NassoMusic',
+        androidNotificationOngoing: true,
+        androidStopForegroundOnPause: true,
+        androidNotificationIcon: 'mipmap/ic_launcher',
+      ),
+    );
+  } catch (e) {
+    print('AudioService init error: $e');
+    _audioHandler = AudioPlayerHandler();
+  }
 
   runApp(const NassoMusicApp());
 }
@@ -73,6 +102,12 @@ class NassoMusicApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(
           create: (_) => SearchProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => DownloadProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => SettingsProvider(),
         ),
       ],
       child: MaterialApp(

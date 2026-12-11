@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/constants/app_constants.dart';
 import '../models/song_model.dart';
@@ -10,6 +11,7 @@ class StorageService {
   StorageService._internal();
 
   SharedPreferences? _prefs;
+  final ValueNotifier<int> historyVersion = ValueNotifier<int>(0);
 
   Future<void> init() async {
     _prefs ??= await SharedPreferences.getInstance();
@@ -60,6 +62,29 @@ class StorageService {
 
     final rawList = history.map((s) => jsonEncode(s.toJson())).toList();
     await _prefs?.setStringList(AppConstants.keyHistorySongs, rawList);
+    historyVersion.value++;
+  }
+
+  Future<void> removeFromHistory(String songId) async {
+    final history = getHistory();
+    history.removeWhere((s) => s.id == songId);
+    final rawList = history.map((s) => jsonEncode(s.toJson())).toList();
+    await _prefs?.setStringList(AppConstants.keyHistorySongs, rawList);
+    historyVersion.value++;
+  }
+
+  Future<void> trimHistory({int keepCount = 10}) async {
+    final history = getHistory();
+    if (history.length <= keepCount) return;
+    final trimmed = history.take(keepCount).toList();
+    final rawList = trimmed.map((s) => jsonEncode(s.toJson())).toList();
+    await _prefs?.setStringList(AppConstants.keyHistorySongs, rawList);
+    historyVersion.value++;
+  }
+
+  Future<void> clearHistory() async {
+    await _prefs?.remove(AppConstants.keyHistorySongs);
+    historyVersion.value++;
   }
 
   // --- CUSTOM PLAYLISTS ---
@@ -118,5 +143,36 @@ class StorageService {
     final playlists = getPlaylists();
     playlists.removeWhere((p) => p.id == playlistId);
     await savePlaylists(playlists);
+  }
+
+  // --- DOWNLOADED SONGS (OFFLINE) ---
+
+  List<SongModel> getDownloadedSongs() {
+    final list = _prefs?.getStringList(AppConstants.keyDownloadedSongs) ?? [];
+    return list.map((item) => SongModel.fromJson(jsonDecode(item))).toList();
+  }
+
+  Future<void> saveDownloadedSong(SongModel song) async {
+    final list = getDownloadedSongs();
+    final index = list.indexWhere((s) => s.id == song.id);
+    if (index >= 0) {
+      list[index] = song;
+    } else {
+      list.insert(0, song);
+    }
+    final rawList = list.map((s) => jsonEncode(s.toJson())).toList();
+    await _prefs?.setStringList(AppConstants.keyDownloadedSongs, rawList);
+  }
+
+  Future<void> removeDownloadedSong(String songId) async {
+    final list = getDownloadedSongs();
+    list.removeWhere((s) => s.id == songId);
+    final rawList = list.map((s) => jsonEncode(s.toJson())).toList();
+    await _prefs?.setStringList(AppConstants.keyDownloadedSongs, rawList);
+  }
+
+  bool isSongDownloaded(String songId) {
+    final list = getDownloadedSongs();
+    return list.any((s) => s.id == songId);
   }
 }

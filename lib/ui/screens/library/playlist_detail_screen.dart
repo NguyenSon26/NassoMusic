@@ -4,6 +4,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_gradients.dart';
 import '../../../models/song_model.dart';
 import '../../../providers/audio_player_provider.dart';
+import '../../../providers/library_provider.dart';
+import '../../widgets/history_cleanup_sheet.dart';
 import '../../widgets/song_tile.dart';
 
 class PlaylistDetailScreen extends StatelessWidget {
@@ -13,6 +15,7 @@ class PlaylistDetailScreen extends StatelessWidget {
   final LinearGradient? headerGradient;
   final Widget? headerIcon;
   final String? playlistId;
+  final bool isHistory;
 
   const PlaylistDetailScreen({
     super.key,
@@ -22,11 +25,15 @@ class PlaylistDetailScreen extends StatelessWidget {
     this.headerGradient,
     this.headerIcon,
     this.playlistId,
+    this.isHistory = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final player = context.read<AudioPlayerProvider>();
+    final displaySongs = isHistory
+        ? context.watch<LibraryProvider>().historySongs
+        : songs;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -41,6 +48,14 @@ class PlaylistDetailScreen extends StatelessWidget {
               icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
               onPressed: () => Navigator.pop(context),
             ),
+            actions: [
+              if (isHistory && displaySongs.isNotEmpty)
+                IconButton(
+                  icon: const Icon(Icons.cleaning_services_rounded, color: AppColors.brightCyan),
+                  tooltip: 'Dọn dẹp lịch sử',
+                  onPressed: () => HistoryCleanupSheet.show(context),
+                ),
+            ],
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
                 decoration: BoxDecoration(
@@ -76,7 +91,7 @@ class PlaylistDetailScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${songs.length} bài hát',
+                        '${displaySongs.length} bài hát',
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 13,
@@ -90,7 +105,7 @@ class PlaylistDetailScreen extends StatelessWidget {
           ),
 
           // Actions Row (Play All, Shuffle)
-          if (songs.isNotEmpty)
+          if (displaySongs.isNotEmpty)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
@@ -114,7 +129,7 @@ class PlaylistDetailScreen extends StatelessWidget {
                         child: Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            onTap: () => player.playSong(songs.first, queue: songs, index: 0),
+                            onTap: () => player.playSong(displaySongs.first, queue: displaySongs, index: 0),
                             borderRadius: BorderRadius.circular(24),
                             child: const Row(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -140,7 +155,7 @@ class PlaylistDetailScreen extends StatelessWidget {
                     IconButton(
                       icon: const Icon(Icons.shuffle_rounded, color: AppColors.brightCyan, size: 28),
                       onPressed: () {
-                        final shuffled = List<SongModel>.from(songs)..shuffle();
+                        final shuffled = List<SongModel>.from(displaySongs)..shuffle();
                         player.playSong(shuffled.first, queue: shuffled, index: 0);
                       },
                     ),
@@ -150,7 +165,7 @@ class PlaylistDetailScreen extends StatelessWidget {
             ),
 
           // Songs List
-          if (songs.isEmpty)
+          if (displaySongs.isEmpty)
             const SliverFillRemaining(
               hasScrollBody: false,
               child: Center(
@@ -164,14 +179,14 @@ class PlaylistDetailScreen extends StatelessWidget {
             SliverList(
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
-                  final song = songs[index];
+                  final song = displaySongs[index];
                   return SongTile(
                     song: song,
                     index: index,
-                    onTap: () => player.playSong(song, queue: songs, index: index),
+                    onTap: () => player.playSong(song, queue: displaySongs, index: index),
                   );
                 },
-                childCount: songs.length,
+                childCount: displaySongs.length,
               ),
             ),
 

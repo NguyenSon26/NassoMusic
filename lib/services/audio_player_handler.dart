@@ -63,7 +63,11 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
     MediaItem item, {
     List<String>? alternativeUrls,
   }) async {
-    mediaItem.add(item);
+    try {
+      mediaItem.add(item);
+    } catch (e) {
+      print('Error updating mediaItem: $e');
+    }
     final urlsToTry = [url, if (alternativeUrls != null) ...alternativeUrls];
 
     // Cleanly stop any existing playback before loading new source.
@@ -79,15 +83,21 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
     Object? lastError;
     for (final streamUrl in urlsToTry) {
       try {
-        // Use clean AudioSource.uri directly with LocalAudioProxy.
-        // ExoPlayer manages its own high-performance circular memory buffer.
-        // (Do NOT use LockCachingAudioSource as it breaks HTTP Range seeking
-        // and causes severe audio packet distortion/stalls).
-        await _player.setAudioSource(
-          AudioSource.uri(
+        final AudioSource source;
+        if (streamUrl.startsWith('http://') || streamUrl.startsWith('https://')) {
+          source = AudioSource.uri(
             Uri.parse(streamUrl),
             tag: item,
-          ),
+          );
+        } else {
+          source = AudioSource.file(
+            streamUrl,
+            tag: item,
+          );
+        }
+
+        await _player.setAudioSource(
+          source,
           preload: true,
         );
         return; // Successfully set audio source!
@@ -133,16 +143,17 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> setRepeatMode(AudioServiceRepeatMode repeatMode) async {
+    // AudioPlayerHandler loads one AudioSource at a time; queue advancement is managed
+    // by AudioPlayerProvider.next(). Only enable just_audio LoopMode.one for repeat-one
+    // so repeat-all properly completes and advances through the entire queue.
     switch (repeatMode) {
-      case AudioServiceRepeatMode.none:
-        await _player.setLoopMode(LoopMode.off);
-        break;
       case AudioServiceRepeatMode.one:
         await _player.setLoopMode(LoopMode.one);
         break;
+      case AudioServiceRepeatMode.none:
       case AudioServiceRepeatMode.all:
       case AudioServiceRepeatMode.group:
-        await _player.setLoopMode(LoopMode.all);
+        await _player.setLoopMode(LoopMode.off);
         break;
     }
   }

@@ -7,9 +7,12 @@ class SongModel {
   final Duration duration;
   final String thumbnailUrl;
   String? audioUrl;
+  final String? localFilePath;
   final bool isLiked;
   final int? viewCount;
   final String? uploadDate;
+
+  bool get isDownloaded => localFilePath != null && localFilePath!.isNotEmpty;
 
   SongModel({
     required this.id,
@@ -18,6 +21,7 @@ class SongModel {
     required this.duration,
     required this.thumbnailUrl,
     this.audioUrl,
+    this.localFilePath,
     this.isLiked = false,
     this.viewCount,
     this.uploadDate,
@@ -30,6 +34,7 @@ class SongModel {
     Duration? duration,
     String? thumbnailUrl,
     String? audioUrl,
+    String? localFilePath,
     bool? isLiked,
     int? viewCount,
     String? uploadDate,
@@ -41,6 +46,7 @@ class SongModel {
       duration: duration ?? this.duration,
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       audioUrl: audioUrl ?? this.audioUrl,
+      localFilePath: localFilePath ?? this.localFilePath,
       isLiked: isLiked ?? this.isLiked,
       viewCount: viewCount ?? this.viewCount,
       uploadDate: uploadDate ?? this.uploadDate,
@@ -55,6 +61,7 @@ class SongModel {
       'durationMs': duration.inMilliseconds,
       'thumbnailUrl': thumbnailUrl,
       'audioUrl': audioUrl,
+      'localFilePath': localFilePath,
       'isLiked': isLiked,
       'viewCount': viewCount,
       'uploadDate': uploadDate,
@@ -69,6 +76,7 @@ class SongModel {
       duration: Duration(milliseconds: json['durationMs'] as int? ?? 0),
       thumbnailUrl: json['thumbnailUrl'] as String? ?? '',
       audioUrl: json['audioUrl'] as String?,
+      localFilePath: json['localFilePath'] as String?,
       isLiked: json['isLiked'] as bool? ?? false,
       viewCount: json['viewCount'] as int?,
       uploadDate: json['uploadDate'] as String?,
@@ -76,15 +84,29 @@ class SongModel {
   }
 
   MediaItem toMediaItem() {
+    Uri? art;
+    if (thumbnailUrl.isNotEmpty) {
+      if (thumbnailUrl.startsWith('http://') || thumbnailUrl.startsWith('https://')) {
+        art = Uri.tryParse(thumbnailUrl);
+      } else if (thumbnailUrl.startsWith('file://')) {
+        art = Uri.tryParse(thumbnailUrl);
+      } else {
+        try {
+          art = Uri.file(thumbnailUrl);
+        } catch (_) {}
+      }
+    }
+
     return MediaItem(
       id: id,
       title: title,
       artist: artist,
       album: 'NassoMusic',
       duration: duration,
-      artUri: thumbnailUrl.isNotEmpty ? Uri.tryParse(thumbnailUrl) : null,
+      artUri: art,
       extras: {
         'audioUrl': audioUrl,
+        'localFilePath': localFilePath,
       },
     );
   }

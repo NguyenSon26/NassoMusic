@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_gradients.dart';
+import '../../../providers/download_provider.dart';
 import '../../../providers/library_provider.dart';
+import '../../widgets/history_cleanup_sheet.dart';
+import '../../widgets/song_artwork_widget.dart';
+import '../settings/settings_screen.dart';
 import 'playlist_detail_screen.dart';
 
 class LibraryScreen extends StatelessWidget {
@@ -50,7 +54,9 @@ class LibraryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final library = context.watch<LibraryProvider>();
+    final downloadProvider = context.watch<DownloadProvider>();
     final likedSongs = library.likedSongs;
+    final downloadedSongs = downloadProvider.downloadedSongs;
     final playlists = library.playlists;
     final history = library.historySongs;
 
@@ -75,9 +81,25 @@ class LibraryScreen extends StatelessWidget {
                         letterSpacing: -0.5,
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.add_rounded, size: 28, color: AppColors.brightCyan),
-                      onPressed: () => _showCreatePlaylistDialog(context),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.add_rounded, size: 28, color: AppColors.brightCyan),
+                          tooltip: 'Tạo playlist mới',
+                          onPressed: () => _showCreatePlaylistDialog(context),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.settings_rounded, size: 24, color: Colors.white70),
+                          tooltip: 'Cài đặt',
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                            );
+                          },
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -166,6 +188,104 @@ class LibraryScreen extends StatelessWidget {
               ),
             ),
 
+            // Downloaded Songs Card (Offline Listening)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                child: Container(
+                  height: 100,
+                  decoration: BoxDecoration(
+                    gradient: AppGradients.cyanBlue,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.brightCyan.withValues(alpha: 0.2),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => PlaylistDetailScreen(
+                              title: 'Nhạc đã tải xuống',
+                              songs: downloadedSongs,
+                              headerGradient: AppGradients.cyanBlue,
+                              headerIcon: const Icon(Icons.download_done_rounded, size: 44, color: Colors.white),
+                            ),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 68,
+                              height: 68,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(Icons.download_done_rounded, color: Colors.white, size: 36),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Text(
+                                        'Nhạc đã tải xuống',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black26,
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: const Text(
+                                          'Ngoại tuyến',
+                                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${downloadedSongs.length} bài hát • Nghe không cần mạng',
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded, color: Colors.white70, size: 28),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
             // Recently Played Section Tile
             if (history.isNotEmpty) ...[
               SliverToBoxAdapter(
@@ -190,6 +310,7 @@ class LibraryScreen extends StatelessWidget {
                                 songs: history,
                                 headerGradient: AppGradients.cyanBlue,
                                 headerIcon: const Icon(Icons.history_rounded, size: 44, color: Colors.white),
+                                isHistory: true,
                               ),
                             ),
                           );
@@ -232,6 +353,11 @@ class LibraryScreen extends StatelessWidget {
                                     ),
                                   ],
                                 ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.cleaning_services_rounded, color: AppColors.brightCyan, size: 20),
+                                tooltip: 'Dọn dẹp lịch sử',
+                                onPressed: () => HistoryCleanupSheet.show(context),
                               ),
                               const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
                             ],
@@ -306,15 +432,23 @@ class LibraryScreen extends StatelessWidget {
                     final pl = playlists[index];
                     return ListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                      leading: Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          gradient: AppGradients.violetPink,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 28),
-                      ),
+                      leading: pl.songs.isNotEmpty
+                          ? SongArtworkWidget(
+                              songId: pl.songs.first.id,
+                              thumbnailUrl: pl.songs.first.thumbnailUrl,
+                              width: 52,
+                              height: 52,
+                              borderRadius: 10,
+                            )
+                          : Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                gradient: AppGradients.violetPink,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 28),
+                            ),
                       title: Text(
                         pl.name,
                         style: const TextStyle(
@@ -329,7 +463,34 @@ class LibraryScreen extends StatelessWidget {
                       ),
                       trailing: IconButton(
                         icon: const Icon(Icons.delete_outline_rounded, color: AppColors.textMuted, size: 20),
-                        onPressed: () => library.deletePlaylist(pl.id),
+                        onPressed: () async {
+                          final confirm = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              backgroundColor: AppColors.surfaceElevated,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                              title: const Text('Xóa Playlist?', style: TextStyle(color: Colors.white)),
+                              content: Text(
+                                'Bạn có chắc muốn xóa playlist "${pl.name}" không?',
+                                style: const TextStyle(color: AppColors.textSecondary),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Hủy', style: TextStyle(color: AppColors.textMuted)),
+                                ),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('Xóa', style: TextStyle(color: Colors.white)),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirm == true) {
+                            await library.deletePlaylist(pl.id);
+                          }
+                        },
                       ),
                       onTap: () {
                         Navigator.push(

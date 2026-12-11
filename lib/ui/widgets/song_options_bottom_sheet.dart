@@ -3,7 +3,10 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/song_model.dart';
 import '../../providers/audio_player_provider.dart';
+import '../../providers/download_provider.dart';
 import '../../providers/library_provider.dart';
+import 'add_to_playlist_sheet.dart';
+import 'song_artwork_widget.dart';
 
 class SongOptionsBottomSheet extends StatelessWidget {
   final SongModel song;
@@ -24,8 +27,11 @@ class SongOptionsBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final playerProvider = context.read<AudioPlayerProvider>();
+    final downloadProvider = context.watch<DownloadProvider>();
     final libraryProvider = context.watch<LibraryProvider>();
-    final isLiked = libraryProvider.isLiked(song.id);
+    final isDownloaded = downloadProvider.isDownloaded(song.id);
+    final isDownloading = downloadProvider.isDownloading(song.id);
+    final isInHistory = libraryProvider.isInHistory(song.id);
 
     return SafeArea(
       child: Padding(
@@ -48,20 +54,12 @@ class SongOptionsBottomSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      song.thumbnailUrl,
-                      width: 52,
-                      height: 52,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        width: 52,
-                        height: 52,
-                        color: AppColors.surfaceLight,
-                        child: const Icon(Icons.music_note, color: Colors.white54),
-                      ),
-                    ),
+                  SongArtworkWidget(
+                    songId: song.id,
+                    thumbnailUrl: song.thumbnailUrl,
+                    width: 52,
+                    height: 52,
+                    borderRadius: 8,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -97,25 +95,47 @@ class SongOptionsBottomSheet extends StatelessWidget {
             const Divider(color: Colors.white10, height: 28),
             // Actions
             ListTile(
+              leading: const Icon(Icons.playlist_add_rounded, color: AppColors.brightCyan),
+              title: const Text('Thêm vào Playlist hoặc Yêu thích', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+              onTap: () {
+                Navigator.pop(context);
+                AddToPlaylistSheet.show(context, song);
+              },
+            ),
+            ListTile(
               leading: Icon(
-                isLiked ? Icons.favorite : Icons.favorite_border,
-                color: isLiked ? AppColors.favorite : Colors.white70,
+                isDownloaded ? Icons.download_done_rounded : Icons.download_rounded,
+                color: isDownloaded ? AppColors.brightCyan : Colors.white70,
               ),
               title: Text(
-                isLiked ? 'Đã yêu thích (Bỏ thích)' : 'Thêm vào Bài hát đã thích',
+                isDownloaded
+                    ? 'Đã tải xuống (Xóa khỏi máy)'
+                    : (isDownloading ? 'Đang tải về máy...' : 'Tải về để nghe ngoại tuyến'),
                 style: const TextStyle(color: Colors.white, fontSize: 14),
               ),
-              onTap: () {
-                libraryProvider.toggleLike(song);
+              onTap: () async {
                 Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      isLiked ? 'Đã bỏ khỏi danh sách yêu thích' : 'Đã thêm vào Bài hát yêu thích',
-                    ),
-                    duration: const Duration(seconds: 1),
-                  ),
-                );
+                if (isDownloaded) {
+                  await downloadProvider.deleteDownload(song.id);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Đã xóa bản tải ngoại tuyến')),
+                    );
+                  }
+                } else if (!isDownloading) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Đang tải "${song.title}" về máy...')),
+                  );
+                  try {
+                    await downloadProvider.downloadSong(song);
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Lỗi tải: $e'), backgroundColor: Colors.redAccent),
+                      );
+                    }
+                  }
+                }
               },
             ),
             ListTile(
@@ -146,68 +166,26 @@ class SongOptionsBottomSheet extends StatelessWidget {
                 );
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.playlist_add, color: Colors.white70),
-              title: const Text('Thêm vào Playlist của bạn', style: TextStyle(color: Colors.white, fontSize: 14)),
-              onTap: () {
-                Navigator.pop(context);
-                _showAddToPlaylistDialog(context, song);
-              },
-            ),
+            if (isInHistory)
+              ListTile(
+                leading: const Icon(Icons.history_toggle_off_rounded, color: Colors.orangeAccent),
+                title: const Text('Xóa khỏi lịch sử nghe', style: TextStyle(color: Colors.orangeAccent, fontSize: 14)),
+                onTap: () async {
+                  Navigator.pop(context);
+                  await libraryProvider.removeFromHistory(song.id);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Đã xóa bài hát khỏi lịch sử nghe'),
+                        duration: Duration(seconds: 1),
+                      ),
+                    );
+                  }
+                },
+              ),
           ],
         ),
       ),
-    );
-  }
-
-  void _showAddToPlaylistDialog(BuildContext context, SongModel song) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        final libProvider = ctx.watch<LibraryProvider>();
-        final playlists = libProvider.playlists;
-
-        return AlertDialog(
-          backgroundColor: AppColors.surface,
-          title: const Text('Chọn Playlist', style: TextStyle(color: Colors.white)),
-          content: playlists.isEmpty
-              ? const Text(
-                  'Bạn chưa có playlist nào. Hãy tạo playlist mới trong Thư viện!',
-                  style: TextStyle(color: AppColors.textSecondary),
-                )
-              : SizedBox(
-                  width: double.maxFinite,
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: playlists.length,
-                    itemBuilder: (c, idx) {
-                      final pl = playlists[idx];
-                      return ListTile(
-                        leading: const Icon(Icons.queue_music, color: AppColors.brightCyan),
-                        title: Text(pl.name, style: const TextStyle(color: Colors.white)),
-                        subtitle: Text('${pl.songs.length} bài hát', style: const TextStyle(color: AppColors.textMuted)),
-                        onTap: () {
-                          libProvider.addSongToPlaylist(pl.id, song);
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Đã thêm vào "${pl.name}"'),
-                              duration: const Duration(seconds: 1),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Đóng', style: TextStyle(color: AppColors.brightCyan)),
-            ),
-          ],
-        );
-      },
     );
   }
 }

@@ -1,75 +1,128 @@
-# 🎵 NassoMusic - Ứng Dụng Nghe Nhạc Không Quảng Cáo
+<div align="center">
+  <img src="assets/logo.png" alt="NassoMusic Logo" width="112" />
+  <h1>NassoMusic</h1>
+  <p><strong>Ứng dụng nghe nhạc trực tuyến &amp; ngoại tuyến từ YouTube — Không quảng cáo, lời bài hát đồng bộ thông minh và tự động cập nhật qua GitHub Releases.</strong></p>
 
-<p align="center">
-  <img src="assets/images/logo.png" width="160" height="160" alt="NassoMusic Logo" style="border-radius: 24px; box-shadow: 0 8px 24px rgba(45, 104, 255, 0.4);" />
-</p>
-
-<p align="center">
-  <b>Trải nghiệm nghe nhạc phong cách Spotify đỉnh cao, stream âm thanh trực tiếp từ YouTube, hoàn toàn KHÔNG QUẢNG CÁO.</b>
-</p>
-
----
-
-## ✨ Điểm Nổi Bật & Tính Năng
-
-- 🚀 **Nguồn nhạc phong phú từ YouTube & Hoàn toàn Không Quảng Cáo**: Trích xuất luồng âm thanh nguyên bản (m4a/opus) trực tiếp từ YouTube, không dính quảng cáo xen giữa, không cần tài khoản YouTube Premium.
-- 🎨 **Thiết kế Hiện Đại Mang Phong Cách Spotify**: 
-  - Tông màu chủ đạo **Xanh dương - Trắng pha sắc Tím** hiện đại (Cyan `#00D2FF` -> Royal Blue `#2D68FF` -> Deep Violet `#7C3AED`).
-  - Giao diện Dark Mode huyền ảo với hiệu ứng kính mờ (Frosted Glassmorphism).
-- 🖼️ **Tích Hợp Biểu Tượng App Độc Quyền**: Biểu tượng ứng dụng NassoMusic vẽ nét phong cách anime đeo tai nghe đã được cấu hình hoàn chỉnh vào assets và toàn bộ hệ thống Launcher Icons của Android (`mipmap-mdpi`, `hdpi`, `xhdpi`, `xxhdpi`, `xxxhdpi`).
-- 🎧 **Trình Phát Đỉnh Cao**:
-  - **Mini Player**: Nổi phía trên thanh điều hướng, thao tác vuốt hoặc chạm mượt mà để mở Full Player.
-  - **Full Player**: Bìa đĩa album lớn nổi bật, thanh tiến trình gradient tương tác, nút phát/tạm dừng gradient phát sáng, chế độ lặp (Off / All / One) và phát ngẫu nhiên (Shuffle).
-  - **Hàng đợi phát (Queue)**: Xem danh sách bài hát kế tiếp, chạm để phát ngay, tự động tải bài gợi ý (Radio Mode) khi sắp hết bài.
-- 🔍 **Tìm Kiếm Nhanh Chóng**:
-  - Tìm kiếm tức thì bài hát, ca sĩ, album, MV.
-  - Các thẻ thể loại màu sắc phong cách Spotify: V-Pop, Lo-Fi Chill, Pop US-UK, Anime & J-Pop, EDM, Acoustic, Rap Việt, Piano.
-- 📚 **Thư Viện Cá Nhân**:
-  - Lưu và quản lý danh sách **Bài hát đã thích** (Liked Songs).
-  - Lịch sử nghe nhạc gần đây (Recently Played).
-  - Tạo và quản lý Playlist tùy chỉnh của riêng bạn.
-- 📲 **Hỗ Trợ Phát Nền (Background Playback)**: Tích hợp `audio_service` điều khiển phát nhạc tại màn hình khóa (Lockscreen) và thanh thông báo (Notification Tray) trên Android & iOS.
-- 🍏 **Sẵn Sàng Mở Rộng Sang iOS**: Cấu hình đầy đủ `Info.plist` (Background Audio, Network Transport) để khi cần build lên iOS chỉ cần mở trên Xcode hoặc Mac.
+  <p>
+    <a href="https://github.com/NguyenSon26/NassoMusic/actions/workflows/ci.yml">
+      <img src="https://github.com/NguyenSon26/NassoMusic/actions/workflows/ci.yml/badge.svg" alt="Flutter CI" />
+    </a>
+    <a href="https://github.com/NguyenSon26/NassoMusic/releases">
+      <img src="https://img.shields.io/github/v/release/NguyenSon26/NassoMusic?label=Release&color=00B4D8" alt="Latest Release" />
+    </a>
+    <img src="https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white" alt="Flutter 3.x" />
+    <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" alt="Android" />
+  </p>
+</div>
 
 ---
 
-## 🏗️ Cấu Trúc Dự Án (Clean Architecture)
+## Tính năng nổi bật
 
-```
+- **Phát nhạc không quảng cáo (Ad-Free YouTube Audio)**
+  - Stream âm thanh gốc chất lượng cao từ YouTube thông qua `youtube_explode_dart` và `just_audio`, kèm `local_audio_proxy` giúp phát mượt mà, ổn định.
+  - Phát nhạc nền (background playback) và điều khiển trực tiếp từ thanh thông báo / màn hình khóa (`audio_service`).
+  - Lọc thông minh danh mục âm nhạc trên YouTube, loại bỏ livestream và nội dung không phải nhạc.
+
+- **Lời bài hát đồng bộ thông minh (Synced Lyrics + Auto-Align)**
+  - Lấy lời bài hát đa nguồn (LRCLIB, YouTube Captions, Genius) và hiển thị theo kiểu Spotify ngay bên dưới trình phát.
+  - Tự động căn chỉnh (Auto-Align) thời gian lời bài hát khi thời lượng bản thu khác nhau, tự động cuộn và ghim lại đúng câu đang hát.
+
+- **Nghe nhạc ngoại tuyến (Offline Mode)**
+  - Tải bài hát về máy (`.m4a`), lưu kèm ảnh bìa và file lời bài hát (`.lrc`) để nghe bình thường ngay cả khi không có kết nối mạng.
+
+- **Chế độ xem MV Video**
+  - Tùy chọn bật/tắt chế độ xem MV đồng bộ trực tiếp trong trình phát và quản lý mặc định trong phần Cài đặt.
+
+- **Gợi ý thông minh &amp; Thư viện cá nhân**
+  - Phân tích lịch sử nghe gần đây để gợi ý bài hát và danh sách phát liên quan trên Trang chủ.
+  - Hỗ trợ tìm kiếm thời gian thực, thêm bài hát vào Yêu thích hoặc nhiều Playlist tùy chọn, và dọn dẹp lịch sử nghe nhạc dễ dàng.
+
+- **Tự động cập nhật trong ứng dụng (In-App Updater)**
+  - Kiểm tra phiên bản mới từ **GitHub Releases**, tải trực tiếp file APK và mở trình cài đặt hệ thống mà không cần tìm link thủ công.
+
+- **Giao diện hiện đại &amp; Cài đặt tiện lợi**
+  - Thiết kế Dark Mode tối ưu, hỗ trợ Adaptive Launcher Icon, Android 12+ Splash Screen chuẩn tỷ lệ trên mọi kích thước màn hình, cùng tính năng xóa cache bộ nhớ tạm trong Cài đặt.
+
+---
+
+## Cấu trúc dự án
+
+```text
 NassoMusic/
+├── .github/workflows/
+│   ├── ci.yml                         # Tự động chạy flutter analyze & flutter test
+│   └── release.yml                    # Tự động build APK & tạo GitHub Release khi push tag v*
 ├── assets/
-│   └── images/
-│       └── logo.png              # Logo ứng dụng 1000x1000
-├── android/                      # Đã cấu hình Foreground Service, AudioService, Mipmap Icons
-├── ios/                          # Đã cấu hình Background Audio & Transport Security
+│   └── logo.png                       # Logo chính thức của ứng dụng
 ├── lib/
-│   ├── main.dart                 # Điểm khởi động ứng dụng & cấu hình AudioService
 │   ├── core/
-│   │   ├── constants/            # AppConstants, thể loại nhạc & từ khóa tìm kiếm
-│   │   ├── theme/                # AppColors, AppGradients, AppTheme (Xanh - Trắng - Tím)
-│   │   └── utils/                # DurationFormatter...
-│   ├── models/
-│   │   ├── song_model.dart       # Model bài hát (tương thích MediaItem)
-│   │   ├── playlist_model.dart   # Model danh sách phát cá nhân
-│   │   └── genre_model.dart      # Model thể loại nhạc
-│   ├── services/
-│   │   ├── youtube_music_service.dart  # Bóc tách âm thanh YouTube & tìm kiếm không quảng cáo
-│   │   ├── audio_player_handler.dart   # BaseAudioHandler điều khiển phát nền
-│   │   └── storage_service.dart        # Lưu trữ bài hát yêu thích & playlist vào SharedPreferences
-│   ├── providers/
-│   │   ├── audio_player_provider.dart  # Quản lý trạng thái phát nhạc, thanh trượt, hàng đợi
-│   │   ├── library_provider.dart       # Quản lý yêu thích & playlist
-│   │   └── search_provider.dart        # Quản lý tìm kiếm
-│   └── ui/
-│       ├── screens/
-│       │   ├── main_shell_screen.dart  # Khung sườn chính (BottomNav + Mini Player)
-│       │   ├── home/home_screen.dart   # Màn hình chính (Chào hỏi, Trending, Quick Picks)
-│       │   ├── search/search_screen.dart # Màn hình tìm kiếm & thẻ thể loại
-│       │   ├── library/                # Màn hình thư viện & playlist chi tiết
-│       │   └── player/                 # MiniPlayer, FullPlayer & QueueBottomSheet
-│       └── widgets/                    # SongTile, SongCard, GradientButton, FrostedContainer...
+│   │   ├── constants/                 # Hằng số ứng dụng, thể loại nhạc, cấu hình GitHub repo
+│   │   ├── theme/                     # Bảng màu, gradient và theme Dark Mode
+│   │   └── utils/                     # Tiện ích định dạng thời lượng
+│   ├── models/                        # SongModel, PlaylistModel, GenreModel, LyricLine
+│   ├── providers/                     # Quản lý state (AudioPlayer, Search, Library, Download, Settings)
+│   ├── services/                      # YouTube, LocalAudioProxy, Lyrics, Download, Storage, Network, AppUpdate
+│   ├── ui/
+│   │   ├── screens/                   # Home, Search, Library, PlaylistDetail, FullPlayer, Lyrics, Settings
+│   │   └── widgets/                   # SongCard, SongTile, RelatedSongs, HistoryCleanup, AppUpdateDialog, MV Player
+│   └── main.dart                      # Điểm khởi chạy ứng dụng & khởi tạo AudioService
+├── test/
+│   └── models_and_services_test.dart  # Unit tests cho models, formatter & constants
 └── pubspec.yaml
 ```
 
 ---
 
+## Cài đặt &amp; Phát triển
+
+### Yêu cầu môi trường
+- Flutter SDK `>= 3.3.0 < 4.0.0`
+- Dart SDK tương thích
+- Android SDK / Android Studio (để build APK hoặc chạy máy ảo)
+
+### Chạy dự án ở chế độ phát triển
+
+```bash
+git clone https://github.com/NguyenSon26/NassoMusic.git
+cd NassoMusic
+flutter pub get
+flutter run
+```
+
+### Kiểm tra chất lượng mã nguồn &amp; Unit Test
+
+```bash
+flutter analyze
+flutter test
+```
+
+### Build file APK phát hành (Release)
+
+Để ký APK với keystore riêng:
+1. Tạo file `android/key.properties` (không commit file này lên Git) với các khóa `storePassword`, `keyPassword`, `keyAlias`, `storeFile`.
+2. Chạy lệnh build:
+
+```bash
+flutter build apk --release
+```
+
+File APK đầu ra nằm tại `build/app/outputs/flutter-apk/app-release.apk`.
+
+---
+
+## Quy trình phát hành phiên bản mới (GitHub Releases + In-App Update)
+
+Ứng dụng sử dụng API của GitHub Releases để kiểm tra cập nhật. Khi bạn muốn phát hành bản mới (ví dụ `1.0.1`):
+
+1. Cập nhật `version: 1.0.1+2` trong `pubspec.yaml` và commit lên nhánh `master`.
+2. Tạo và đẩy tag phiên bản lên GitHub:
+
+```bash
+git tag -a v1.0.1 -m "Release v1.0.1"
+git push origin v1.0.1
+```
+
+3. Workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) sẽ tự động chạy `flutter analyze`, `flutter test`, build file `NassoMusic.apk` và đăng tải lên **GitHub Releases** để người dùng cập nhật trực tiếp trong app.
+
+> **Lưu ý về chữ ký APK trên GitHub Actions**: Nếu muốn APK do GitHub Actions build dùng cùng chữ ký release với máy cá nhân, hãy thêm các GitHub Repository Secrets: `KEYSTORE_BASE64`, `KEY_ALIAS`, `KEY_PASSWORD`, `STORE_PASSWORD`.

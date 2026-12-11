@@ -15,7 +15,19 @@ class LibraryProvider extends ChangeNotifier {
   List<PlaylistModel> get playlists => _playlists;
 
   LibraryProvider() {
+    _storageService.historyVersion.addListener(_onHistoryVersionChanged);
     loadData();
+  }
+
+  void _onHistoryVersionChanged() {
+    _historySongs = _storageService.getHistory();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _storageService.historyVersion.removeListener(_onHistoryVersionChanged);
+    super.dispose();
   }
 
   Future<void> loadData() async {
@@ -30,6 +42,29 @@ class LibraryProvider extends ChangeNotifier {
     return _likedSongs.any((s) => s.id == songId);
   }
 
+  bool isInHistory(String songId) {
+    return _historySongs.any((s) => s.id == songId);
+  }
+
+  bool isSongInPlaylist(String playlistId, String songId) {
+    final pl = _playlists.where((p) => p.id == playlistId).firstOrNull;
+    if (pl == null) return false;
+    return pl.songs.any((s) => s.id == songId);
+  }
+
+  bool isSongSavedSomewhere(String songId) {
+    if (isLiked(songId)) return true;
+    return _playlists.any((p) => p.songs.any((s) => s.id == songId));
+  }
+
+  Future<void> toggleSongInPlaylist(String playlistId, SongModel song) async {
+    if (isSongInPlaylist(playlistId, song.id)) {
+      await removeSongFromPlaylist(playlistId, song.id);
+    } else {
+      await addSongToPlaylist(playlistId, song);
+    }
+  }
+
   Future<void> toggleLike(SongModel song) async {
     await _storageService.toggleLikedSong(song);
     _likedSongs = _storageService.getLikedSongs();
@@ -38,6 +73,24 @@ class LibraryProvider extends ChangeNotifier {
 
   Future<void> refreshHistory() async {
     _historySongs = _storageService.getHistory();
+    notifyListeners();
+  }
+
+  Future<void> removeFromHistory(String songId) async {
+    await _storageService.removeFromHistory(songId);
+    _historySongs = _storageService.getHistory();
+    notifyListeners();
+  }
+
+  Future<void> trimHistory({int keepCount = 10}) async {
+    await _storageService.trimHistory(keepCount: keepCount);
+    _historySongs = _storageService.getHistory();
+    notifyListeners();
+  }
+
+  Future<void> clearHistory() async {
+    await _storageService.clearHistory();
+    _historySongs = [];
     notifyListeners();
   }
 
